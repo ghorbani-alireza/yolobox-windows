@@ -65,8 +65,6 @@ $Known = [ordered]@{
     opencode = @{ names = 'opencode.cmd', 'opencode.exe'; flags = '--standalone --auto';                        update = 'upgrade' }
     claude   = @{ names = 'claude.exe', 'claude.cmd';     flags = '--dangerously-skip-permissions';             update = 'update' }
     codex    = @{ names = 'codex.exe', 'codex.cmd';       flags = '--dangerously-bypass-approvals-and-sandbox'; update = 'update' }
-    gemini   = @{ names = 'gemini.cmd', 'gemini.exe';     flags = '--yolo';                                     update = 'npm:@google/gemini-cli' }
-    copilot  = @{ names = 'copilot.cmd', 'copilot.exe';   flags = '--allow-all-tools';                          update = 'npm:@github/copilot' }
 }
 $Found = [ordered]@{}
 foreach ($k in $Known.Keys) {

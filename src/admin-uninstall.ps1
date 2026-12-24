@@ -39,7 +39,7 @@ try {
         $paths = 'run.cmd', 'agents.json', 'console-session.exe', 'sandbox-init.ps1'
         $icons = Get-Item -LiteralPath (Join-Path $LauncherDir 'icons') -Force -ErrorAction SilentlyContinue
         if ($icons -and -not ($icons.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            $paths += 'icons\codex.ico', 'icons\claude.ico', 'icons\opencode.ico', 'icons\gemini.ico', 'icons\copilot.ico'
+            $paths += 'icons\codex.ico', 'icons\claude.ico', 'icons\opencode.ico'
         }
         foreach ($name in $paths) {
             $path = Join-Path $LauncherDir $name

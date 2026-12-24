@@ -22,8 +22,6 @@ Open a new terminal, go to your project folder, and run:
 yolowin           # OpenCode
 yolowin codex     # OpenAI Codex
 yolowin claude    # Claude Code
-yolowin gemini    # Gemini CLI
-yolowin copilot   # GitHub Copilot CLI
 yolowin shell     # PowerShell as the sandbox account
 ```
 

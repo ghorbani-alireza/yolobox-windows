@@ -3,7 +3,7 @@
 #
 #   yolowin                 opencode (default)
 #   yolowin claude          Claude Code
-#   yolowin codex           Codex CLI      (also: gemini, copilot - if installed)
+#   yolowin codex           Codex CLI
 #   yolowin shell           a PowerShell window as the sandbox user
 #   yolowin revoke          take the sandbox user's access away from this folder
 #   yolowin help
@@ -90,7 +90,7 @@ if (-not $noUpdate -and $Agents.ContainsKey($cmd) -and $Agents[$cmd].update) {
     Write-Host "yolowin: checking for $cmd updates..." -ForegroundColor Cyan
     try {
         $start = @{ WorkingDirectory = $StateDir; NoNewWindow = $true; PassThru = $true }
-        if ($a.update -like 'npm:*') {                    # e.g. npm:@google/gemini-cli
+        if ($a.update -like 'npm:*') {
             $pkg = $a.update.Substring(4)
             $npm = (Get-Command npm.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
             $p = Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/d /c `"`"$npm`" install -g $pkg@latest`"" @start
