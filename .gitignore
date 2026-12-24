@@ -1,0 +1,6 @@
+# Never commit machine-specific state or secrets
+*.xml
+*.tmp
+*-log.txt
+config.json
+granted-folders.txt
