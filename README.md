@@ -58,12 +58,39 @@ The agent runs as the local user **`yolo`**, which is a standard (non-admin) acc
 **Be aware of what it does *not* stop:**
 
 - **Network:** the agent can reach the internet and anything on your local network.
+- **Screen, keyboard and clipboard:** the agent runs on your desktop, so it can read your clipboard (tested) and could, in principle, take screenshots or send keystrokes to your other windows.
 - **Public spots on C:**: like any Windows user, `yolo` can write to world-writable places such as `C:\Users\Public` and temp folders, and create new folders at the root of `C:\`.
 - **Reading public files:** files readable by all users, such as most of `C:\Program Files`, are readable by `yolo` too.
 - **Your project:** inside the project folder the agent has full control. Use git, so you can review and undo what it did.
 - **Remembered folders:** a folder stays open to `yolo` until you run `yolobox revoke` in it, or uninstall.
 
-This is a **safety net against accidents**, not a security boundary against a determined attacker. For that, use a real virtual machine.
+This is a **safety net against accidents**, not a security boundary against a determined attacker. For that, use a real virtual machine. Using it for work at a university or company? Read [Using it at a university or company](#using-it-at-a-university-or-company) first.
+
+## Using it at a university or company
+
+yolobox is a good safety net against **accidents** on a personal machine. It is **not** a privacy or compliance tool, and on its own it does not meet an institution's data-protection requirements.
+
+**What it protects** (tested):
+- **Your user folder:** documents, SSH keys, browser data and your own AI logins can't be read or changed.
+- **Other drives:** a data drive like `D:` can't be written.
+- **The system:** Windows, programs and other users' files can't be changed, and the agent has no admin rights.
+- **Accidents:** damage such as a wrong delete command stays inside the project folder.
+
+**What it does not address:**
+
+1. **Your project goes to the AI provider.** Everything the agent reads in the project folder is sent to its vendor (Anthropic, OpenAI, Google, GitHub, …). This is the main privacy question, and no sandbox changes it. For personal, patient, research or confidential data, the provider must be approved by your institution. That usually means an institutional or enterprise account with a data-processing agreement. Under GDPR, this is decided by your data protection officer and IT, not by a tool.
+2. **The network is open.** A manipulated agent, for example through instructions hidden in a file it reads (prompt injection), could send project data anywhere. It can also reach internal web services that need no login.
+3. **The same desktop session.** The agent can read the clipboard, so copied passwords or IDs are visible to it. In principle it could also see the screen or type into your other windows.
+4. **World-readable files.** Anything every user may read (e.g. `C:\Users\Public`, some program settings) is readable to it as well.
+5. **IT policy.** Creating a local account on a managed laptop may not be allowed, and management tools (Intune, group policy) may block or remove it.
+6. **Not a hard boundary.** A Windows security flaw could let a program escape a normal user account. There's also no audit log of what the agent did, apart from your git history.
+
+**Recommendations for institutional use:**
+- Use only AI services your institution approves, through institutional accounts.
+- Keep sensitive data (personal, patient or confidential) **out of** folders you open with yolobox. Use test or anonymized data.
+- Don't copy secrets to the clipboard while an agent is running.
+- Ask IT before installing. The setup creates a local user account and changes folder permissions.
+- For truly sensitive work, use stronger isolation provided by IT: a virtual machine, a remote development environment, or a separate machine with restricted network access.
 
 ## Supported agents
 
