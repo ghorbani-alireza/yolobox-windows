@@ -1,9 +1,9 @@
-# yolobox for Windows 11 - run an AI coding agent as a restricted local Windows user
+# yolobox for Windows - run an AI coding agent as a restricted local Windows user
 # that can only write to the folder you start it in.
 #
 #   yolobox                 opencode (default)
 #   yolobox claude          Claude Code
-#   yolobox codex           Codex CLI
+#   yolobox codex           Codex CLI      (also: gemini, copilot - if installed)
 #   yolobox shell           a PowerShell window as the sandbox user
 #   yolobox revoke          take the sandbox user's access away from this folder
 #   yolobox help
@@ -68,7 +68,10 @@ if (-not $noUpdate -and $Agents.ContainsKey($cmd) -and $Agents[$cmd].update) {
     $a = $Agents[$cmd]
     Write-Host "yolobox: checking for $cmd updates..." -ForegroundColor Cyan
     try {
-        if ($a.exe -like '*.cmd' -or $a.exe -like '*.bat') {
+        if ($a.update -like 'npm:*') {                    # e.g. npm:@google/gemini-cli
+            $pkg = $a.update.Substring(4)
+            $p = Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c npm install -g $pkg@latest" -NoNewWindow -PassThru
+        } elseif ($a.exe -like '*.cmd' -or $a.exe -like '*.bat') {
             $p = Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c `"`"$($a.exe)`" $($a.update)`"" -NoNewWindow -PassThru
         } else {
             $p = Start-Process $a.exe -ArgumentList $a.update -NoNewWindow -PassThru

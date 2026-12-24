@@ -72,7 +72,11 @@ This is a **safety net against accidents**, not a security boundary against a de
 | `yolobox` / `yolobox opencode` | [opencode](https://opencode.ai) | `--standalone --auto` | `opencode upgrade` |
 | `yolobox claude` | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `--dangerously-skip-permissions` | `claude update` |
 | `yolobox codex` | [Codex CLI](https://github.com/openai/codex) | `--dangerously-bypass-approvals-and-sandbox` | `codex update` |
+| `yolobox gemini` | Gemini CLI (Google) | `--yolo` | `npm install -g @google/gemini-cli@latest` |
+| `yolobox copilot` | GitHub Copilot CLI | `--allow-all-tools` | `npm install -g @github/copilot@latest` |
 | `yolobox shell` | — | a PowerShell window as `yolo` (for logging in, testing, poking around) | — |
+
+opencode, Claude Code and Codex are tested. Gemini CLI and Copilot CLI use their documented "approve everything" flags but haven't been tested with yolobox yet. Reports and fixes are welcome. Because agents rename options now and then, the installer checks each flag against the agent's own `--help` and warns you if it's missing.
 
 What the flags mean:
 
@@ -84,10 +88,24 @@ Only the agents found when you install are set up. Installed another one later? 
 
 **Logins:** the sandbox has its own profile, so on first use each agent asks you to sign in once inside the yolobox window. This is deliberate: `yolo` can't read your own logins.
 
+## Adding another agent
+
+Any terminal agent can be added with one line in the `$Known` list in `install.ps1`:
+
+```powershell
+myagent = @{ names = 'myagent.cmd', 'myagent.exe'; flags = '--its-approve-everything-flag'; update = 'npm:@vendor/myagent' }
+```
+
+- **`names`**: the file names to look for on your PATH. npm-installed tools are `.cmd`; standalone ones are `.exe`.
+- **`flags`**: what turns off the agent's own approval prompts. These are added every time yolobox starts it.
+- **`update`**: either a word the agent understands, like `update` (runs `myagent update`), or `npm:<package>` (runs `npm install -g <package>@latest`). Leave it empty for no update.
+
+Then run `install.ps1` again, and `yolobox myagent` works. Python tools (e.g. installed with pip or uv) also need their environment folder shared, so check them with `-DryRun` first.
+
 ## Requirements
 
 - Windows 10 or 11, Home or Pro, with an account that can approve one UAC prompt.
-- At least one of opencode, Claude Code or Codex, installed for your user.
+- At least one supported agent, installed for your user.
 - Node.js and Git, if your agents need them (the installer finds them).
 - A project folder **outside** your user folder works best (e.g. `D:\code\...` or `C:\code\...`). A folder inside your user folder works too, as long as it's a project subfolder, not your whole Documents folder.
 

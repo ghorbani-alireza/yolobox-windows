@@ -41,11 +41,16 @@ if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 
 # ---------------------------------------------------------------------------
 Step 'Looking for agents'
-# name -> how to find it, which flag turns its own approval prompts off, how it updates
+# name -> how to find it, which flags turn its own approval prompts off, how it updates.
+#   update = 'word'         runs:  <agent> word          (the agent's own updater)
+#   update = 'npm:<pkg>'    runs:  npm install -g <pkg>@latest
+# To add another agent, add a line here and run install.ps1 again (see README).
 $Known = [ordered]@{
-    opencode = @{ names = 'opencode.cmd', 'opencode.exe'; flags = '--standalone --auto';                       update = 'upgrade' }
-    claude   = @{ names = 'claude.exe', 'claude.cmd';     flags = '--dangerously-skip-permissions';            update = 'update' }
+    opencode = @{ names = 'opencode.cmd', 'opencode.exe'; flags = '--standalone --auto';                        update = 'upgrade' }
+    claude   = @{ names = 'claude.exe', 'claude.cmd';     flags = '--dangerously-skip-permissions';             update = 'update' }
     codex    = @{ names = 'codex.exe', 'codex.cmd';       flags = '--dangerously-bypass-approvals-and-sandbox'; update = 'update' }
+    gemini   = @{ names = 'gemini.cmd', 'gemini.exe';     flags = '--yolo';                                     update = 'npm:@google/gemini-cli' }
+    copilot  = @{ names = 'copilot.cmd', 'copilot.exe';   flags = '--allow-all-tools';                          update = 'npm:@github/copilot' }
 }
 $Found = [ordered]@{}
 foreach ($k in $Known.Keys) {
@@ -56,7 +61,27 @@ foreach ($k in $Known.Keys) {
     }
     if ($c) { $Found[$k] = $c.Source; Note "$k -> $($c.Source)" } else { Note "$k -> not installed (skipped)" }
 }
-if ($Found.Count -eq 0) { throw 'No agent found. Install opencode, Claude Code or Codex first, then run this again.' }
+if ($Found.Count -eq 0) { throw "No agent found. Install one of: $($Known.Keys -join ', '), then run this again." }
+
+# Agents rename options now and then: check each flag still appears in the agent's --help
+function Get-HelpText([string]$exe) {
+    $tmp = [IO.Path]::GetTempFileName()
+    try {
+        if ($exe -like '*.cmd') { $p = Start-Process "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/c `"`"$exe`" --help`"" -NoNewWindow -PassThru -RedirectStandardOutput $tmp -RedirectStandardError "$tmp.err" }
+        else                    { $p = Start-Process $exe -ArgumentList '--help' -NoNewWindow -PassThru -RedirectStandardOutput $tmp -RedirectStandardError "$tmp.err" }
+        if (-not $p.WaitForExit(30000)) { $p.Kill() }
+        (Get-Content $tmp, "$tmp.err" -Raw -ErrorAction SilentlyContinue) -join "`n"
+    } catch { '' } finally { Remove-Item $tmp, "$tmp.err" -Force -ErrorAction SilentlyContinue }
+}
+foreach ($k in $Found.Keys) {
+    $help = Get-HelpText $Found[$k]
+    if (-not $help) { Warn "${k}: could not read its --help, flags not checked"; continue }
+    foreach ($flag in ($Known[$k].flags -split ' ' | Where-Object { $_ })) {
+        if ($help -notmatch [regex]::Escape($flag)) {
+            Warn "${k}: '$flag' is not in its --help any more - it may still ask for approval. Update the flag in install.ps1."
+        }
+    }
+}
 
 # Folders the sandbox user must be able to READ to run the agents (never write).
 $Forbidden = @($P, "$P\AppData", "$P\AppData\Roaming", "$P\AppData\Local", "$P\.codex", "$P\.claude",

@@ -1,6 +1,20 @@
-# Never commit machine-specific state or secrets
+# yolobox keeps its state in %USERPROFILE%\.yolobox, never in this repo.
+# These rules are a safety net in case something is copied here by mistake.
+.yolobox/
 *.xml
 *.tmp
+*.log
 *-log.txt
 config.json
 granted-folders.txt
+
+# Editor / Windows clutter
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Agents' own per-project files, if you run an agent inside this repo
+.claude/settings.local.json
+.opencode/
+.gemini/
