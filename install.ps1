@@ -154,7 +154,7 @@ if (-not $NoDriveProtection) {
         $open = $acl.Access | Where-Object {
             $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band $writeBits) -and
             ($broad -contains $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value) }
-        if ($open) { $Deny += $root; Note "$root every user can write here -> will be blocked for '$SandboxUser'" }
+        if ($open) { $Deny += $root; Note "$root has a broad write grant. Setup plans to deny writes for '$SandboxUser'." }
         else       { Note "$root already private" }
     }
 }

@@ -28,7 +28,27 @@ try {
     $account = Get-LocalUser -Name $User -ErrorAction SilentlyContinue
     if ($account) {
         if ($account.Description -ne $description) {
-            throw "Local account '$User' already exists and belongs to another setup. Choose an unused -SandboxUser name."
+            # Early setups used "(yolo)" and shipped a different run.cmd header.
+            $legacyLauncher = Join-Path $LauncherDir 'run.cmd'
+            if ($User -ne 'yolo' -or
+                $account.Description -ne 'Sandbox account for AI coding agents (yolo)' -or
+                -not (Test-Path -LiteralPath $legacyLauncher -PathType Leaf)) {
+                throw "Local account '$User' already exists and belongs to another setup. Choose an unused -SandboxUser name."
+            }
+
+            $header = Get-Content -LiteralPath $legacyLauncher -TotalCount 2
+            $launcherAcl = Get-Acl -LiteralPath $LauncherDir
+            $sandboxRule = $launcherAcl.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) |
+                Where-Object {
+                    $_.IdentityReference -eq $account.SID -and
+                    $_.AccessControlType -eq 'Allow' -and
+                    ($_.FileSystemRights -band [Security.AccessControl.FileSystemRights]::ExecuteFile)
+                }
+            if ($header[1] -ne 'rem Launcher used by yolobox.ps1 (runs as the sandbox user "yolo").' -or
+                $launcherAcl.Owner -ne $Owner -or -not $sandboxRule) {
+                throw "Local account '$User' has a legacy description, but the launcher could not be verified."
+            }
+            Write-Output "[1] Verified the legacy installation for '$User'"
         }
         foreach ($group in Get-LocalGroup | Where-Object { $_.SID.Value -ne 'S-1-5-32-545' }) {
             if (Get-LocalGroupMember -SID $group.SID | Where-Object { $_.SID -eq $account.SID }) {
@@ -36,7 +56,7 @@ try {
             }
         }
         Write-Output "[1] User '$User' exists - resetting its password"
-        Set-LocalUser -Name $User -Password $pw
+        Set-LocalUser -Name $User -Password $pw -Description $description
     } else {
         Write-Output "[1] Creating standard user '$User'"
         New-LocalUser -Name $User -Password $pw -PasswordNeverExpires -UserMayNotChangePassword `
