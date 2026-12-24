@@ -10,19 +10,45 @@ param(
 $ErrorActionPreference = 'Stop'
 Start-Transcript -Path $Log -Force | Out-Null
 try {
+    for ($path = $LauncherDir; $path; $path = Split-Path -Path $path -Parent) {
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Launcher path '$path' is a link or junction."
+        }
+    }
+    if ((Test-Path -LiteralPath $LauncherDir) -and
+        (Get-ChildItem -LiteralPath $LauncherDir -Force | Select-Object -First 1) -and
+        -not (Test-Path -LiteralPath (Join-Path $LauncherDir 'run.cmd')) -and
+        -not (Test-Path -LiteralPath (Join-Path $LauncherDir 'agents.json'))) {
+        throw "Launcher directory '$LauncherDir' is already in use. Choose a dedicated empty directory."
+    }
     # 1. A standard (non-admin) local user, password never expires
     $pw = ConvertTo-SecureString ((Get-Content $SecretFile -Raw).Trim()) -AsPlainText -Force
-    if (Get-LocalUser -Name $User -ErrorAction SilentlyContinue) {
+    $description = 'Sandbox account for AI coding agents (yolobox)'
+    $account = Get-LocalUser -Name $User -ErrorAction SilentlyContinue
+    if ($account) {
+        if ($account.Description -ne $description) {
+            throw "Local account '$User' already exists and belongs to another setup. Choose an unused -SandboxUser name."
+        }
+        foreach ($group in Get-LocalGroup | Where-Object { $_.SID.Value -ne 'S-1-5-32-545' }) {
+            if (Get-LocalGroupMember -SID $group.SID | Where-Object { $_.SID -eq $account.SID }) {
+                throw "Sandbox account '$User' belongs to '$($group.Name)'. It must belong only to the local Users group."
+            }
+        }
         Write-Output "[1] User '$User' exists - resetting its password"
         Set-LocalUser -Name $User -Password $pw
     } else {
         Write-Output "[1] Creating standard user '$User'"
         New-LocalUser -Name $User -Password $pw -PasswordNeverExpires -UserMayNotChangePassword `
-            -Description 'Sandbox account for AI coding agents (yolobox)' | Out-Null
+            -Description $description | Out-Null
     }
     $usersGroup = (New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-545')).Translate(
         [System.Security.Principal.NTAccount]).Value.Split('\')[-1]          # "Users" in any language
-    Add-LocalGroupMember -Group $usersGroup -Member $User -ErrorAction SilentlyContinue
+    $localAccount = "$env:COMPUTERNAME\$User"
+    $account = Get-LocalUser -Name $User
+    if (-not (Get-LocalGroupMember -Group $usersGroup | Where-Object { $_.SID -eq $account.SID })) {
+        Add-LocalGroupMember -Group $usersGroup -Member $localAccount
+    }
 
     # 2. Hide it from the sign-in screen
     Write-Output '[2] Hiding it from the sign-in screen'
@@ -33,7 +59,7 @@ try {
     # 3. Drives that every user may write to (common for second drives): deny the sandbox user
     foreach ($d in ($DenyDrives -split ';' | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') + '\' })) {
         Write-Output "[3] Denying write access on $d for '$User' only (may take a while on big drives)"
-        icacls $d /deny "${User}:(OI)(CI)(W,D,DC)" /Q
+        icacls $d /deny "${localAccount}:(OI)(CI)(W,D,DC)" /Q
         if ($LASTEXITCODE -ne 0) { throw "icacls on $d failed ($LASTEXITCODE)" }
     }
 
@@ -41,12 +67,13 @@ try {
     Write-Output "[4] Preparing $LauncherDir"
     New-Item -ItemType Directory -Force $LauncherDir | Out-Null
     icacls $LauncherDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' `
-        "${Owner}:(OI)(CI)F" "${User}:(OI)(CI)RX" /Q
+        "${Owner}:(OI)(CI)F" "${localAccount}:(OI)(CI)RX" /Q
     if ($LASTEXITCODE -ne 0) { throw "icacls on $LauncherDir failed ($LASTEXITCODE)" }
 
     Write-Output 'DONE'
 } catch {
     Write-Output "FAILED: $_"
+    exit 1
 } finally {
     Stop-Transcript | Out-Null
 }

@@ -1,16 +1,15 @@
 # How we got here
 
-This is the full story of how yolobox-windows came about, including the dead ends. It explains why it works the way it does, and it may save you time if you try a different route on your own machine.
+This is the full story of how Yolowin came about, including the dead ends. It explains why it works the way it does, and it may save you time if you try a different route on your own machine.
+
+This page records the original Windows experiment. The current launcher uses a Windows job to clean up child processes and the README describes [current behavior and limitations](../README.md#sandbox-security).
 
 ## The goal
 
-On Linux, `yolobox` runs an AI coding agent inside a container. The agent can run with its approval prompts turned off ("yolo mode"), but it can only touch the project folder.
-
-The goal was the same thing on a Windows laptop, with three wishes:
+The experiment had three goals:
 
 - **light:** little RAM and disk, fast to start;
 - **sandboxed to the folder** you call it in;
-- **the same command name**, so switching between Linux and Windows isn't confusing;
 - and support for **opencode** (the default), **Claude Code** and **Codex**.
 
 ## Attempt 1: WSL2 + bubblewrap (the "real Linux" route)
@@ -20,7 +19,7 @@ The first plan copied the Linux approach as closely as possible, without Docker 
 1. Install a small Linux (Debian) in WSL2.
 2. Cap it in `.wslconfig`: at most 2 GB RAM, give memory back when idle, shut down after 2 minutes of inactivity.
 3. Install `bubblewrap`, a ~100 KB tool that runs a program in a sealed-off view of the file system.
-4. Write a `yolobox` script: mount the whole system read-only, hide the home folder, bind only the current project (plus each agent's config folder) writable, then start the agent.
+4. Write a `yolowin` script: mount the whole system read-only, hide the home folder, bind only the current project (plus each agent's config folder) writable, then start the agent.
 
 Expected cost: about 1–1.5 GB of disk and up to 2 GB of RAM, only while running.
 
@@ -82,7 +81,7 @@ The next step would have been to replace the firmware's fallback boot file `\EFI
 Without virtualization, there's no container or VM. But Windows has always had **user accounts with file permissions**, enforced by the kernel. So:
 
 - create a standard, hidden local user, `yolo`;
-- give it write access only to the project folder, at the moment you run `yolobox` there;
+- give it write access only to the project folder, at the moment you run `yolowin` there;
 - run the agent **as that user**.
 
 Your own profile is private by default (only you, SYSTEM and Administrators can access it), so `yolo` can't read your documents, keys or logins. It's not as tight as a container, since the network stays open and a few world-writable spots on C: remain. But it costs almost nothing, needs no hardware support, and starts instantly.
@@ -96,17 +95,17 @@ Your own profile is private by default (only you, SYSTEM and Administrators can 
 
 **3. Codex's `bin` folder is a junction.** It points to `%USERPROFILE%\.codex\packages\standalone\current\bin`. Sharing only `...\Codex\bin` wasn't enough; the target had to be shared too. Only `packages\standalone` is shared, **not** all of `.codex`, which contains `auth.json` (your Codex login). A test confirmed `yolo` can run Codex but can't read that file.
 
-**4. You can't wait on another user's process.** `Start-Process -Credential ... -Wait` fails with *Access is denied*. → yolobox polls for a result file instead.
+**4. You can't wait on another user's process.** `Start-Process -Credential ... -Wait` fails with *Access is denied*. → yolowin polls for a result file instead.
 
 **5. 1024-character limit.** Commands started as another user (`CreateProcessWithLogonW`) can be at most 1024 characters. A Base64-encoded setup command failed with *The parameter is incorrect*. → Setup logic lives in script files.
 
 **6. opencode's port clash.** opencode runs a background service on a fixed port (28894). The user's own opencode already had it, so the sandbox's opencode failed with *port already in use*. → opencode is started with `--standalone`, a private server per window. Bonus: no leftover background server keeps opencode's files locked, so updates aren't blocked.
 
-**7. The window that couldn't be typed into.** On Windows 11, new console windows are handed to Windows Terminal. For a process belonging to another user, that handoff produced a window that showed up but never received keyboard input. → yolobox starts `conhost.exe`, the classic console, explicitly.
+**7. The window that couldn't be typed into.** On Windows 11, new console windows are handed to Windows Terminal. For a process belonging to another user, that handoff produced a window that showed up but never received keyboard input. → yolowin starts `conhost.exe`, the classic console, explicitly.
 
-**8. A space in the user name.** Paths like `C:\Users\First Last\...` got split when passed through `conhost.exe → cmd.exe /k "..."`, giving `'C:\Users\First' is not recognized`. → All agent paths now live inside a generated launcher, `C:\yolobox\run.cmd`, and the command line only contains that space-free path. The launcher folder is locked so `yolo` can run it but not change it (by default, anyone can modify folders created at the root of `C:`).
+**8. A space in the user name.** Paths like `C:\Users\First Last\...` got split when passed through `conhost.exe → cmd.exe /k "..."`, giving `'C:\Users\First' is not recognized`. → All agent paths now live inside a generated launcher, `run.cmd`, and the command line only contains that space-free path. The launcher folder is locked so `yolo` can run it but not change it (by default, anyone can modify folders created at the root of `C:`).
 
-**9. Updates can't happen inside the sandbox.** `yolo` can only read the agents' files, so the agents' self-updates fail there. → `yolobox` runs the agent's own update command (`opencode upgrade`, `claude update`, `codex update`) **as you**, before opening the sandbox. It takes 2–3 seconds when nothing is new. Claude Code's auto-updater is turned off inside the sandbox (`DISABLE_AUTOUPDATER=1`).
+**9. Updates can't happen inside the sandbox.** `yolo` can only read the agents' files, so the agents' self-updates fail there. → `yolowin` runs the agent's own update command (`opencode upgrade`, `claude update`, `codex update`) **as you**, before opening the sandbox. It takes 2–3 seconds when nothing is new. Claude Code's auto-updater is turned off inside the sandbox (`DISABLE_AUTOUPDATER=1`).
 
 **10. Approval flags.** `--dangerously-skip-permissions` for Claude Code, `--dangerously-bypass-approvals-and-sandbox` for Codex (its own Windows sandbox doesn't nest well inside another user's session), and for opencode both its `--auto` flag and an "allow" permission config (belt and braces).
 
@@ -123,7 +122,7 @@ Tested as the `yolo` user from a throwaway project folder:
 | list the real user's Documents | blocked |
 | write to `D:\` and `D:\Documents` | blocked |
 | read the real user's `.codex\auth.json` | blocked |
-| change `C:\yolobox\run.cmd` | blocked |
+| change `run.cmd` | blocked |
 | run opencode, Claude Code, Codex | works |
 
 ## Cost, in the end
