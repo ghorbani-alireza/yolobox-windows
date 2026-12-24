@@ -1,6 +1,6 @@
 # Yolowin
 
-Yolowin is a personal Windows experiment that runs AI coding agents under a separate local account. It gives that account access to your project and starts the agent in a new console with its own taskbar icon.
+Yolowin is a personal Windows experiment that runs AI coding agents under a separate local account. It gives that account access to your project and starts the agent in a new console.
 
 ## Install
 
@@ -34,5 +34,3 @@ yolowin shell     # PowerShell as the sandbox account
 Agents run without approval prompts. The separate account helps contain accidental edits, but it can still access the network, shared desktop, public files, and projects you previously granted. Use a disposable VM for untrusted code or sensitive work.
 
 To uninstall, close all agent windows and run `powershell -ExecutionPolicy Bypass -File .\uninstall.ps1` from the checkout.
-
-[Verify on another PC](docs/verify.md) · [Taskbar icon credits](src/icons/README.md)
